@@ -1,4 +1,4 @@
-# Spec: Backend – Beverage inventory retrieval endpoint (GET /api/beverages)
+# Spec: Backend – Beverage inventory full list retrieval endpoint (GET /api/beverages)
 
 **Goal:** An authenticated user (any role: `consumer` or `beverage_manager`) retrieves all beverages currently in the inventory.
 
