@@ -8,7 +8,7 @@
 
   `DELETE /api/beverage/1`
 
-* If the beverage exists, the endpoint deletes its associated image file and image resource (if one is configured), then deletes the beverage database record and returns `204 No Content` with an empty response body.
+* If the beverage exists, the endpoint deletes its associated image file (if one is configured), then deletes the beverage database record and returns `204 No Content` with an empty response body.
 * If no beverage exists with the requested ID, the endpoint returns `404 Not Found` with an empty response body.
 * If authentication fails (missing, malformed, or invalid/expired token), the endpoint returns `401 Unauthorized` with an empty response body.
 * If an authenticated `consumer` attempts to delete a beverage, the endpoint returns `403 Forbidden` with an empty response body.
@@ -19,8 +19,8 @@
 * Only users with the `beverage_manager` role may delete beverages.
 * The endpoint must not expose beverage data in delete, authentication, or authorization error responses.
 * Deleting a beverage must remove the beverage's database record; it must not leave a soft-deleted or otherwise invalid inventory entry.
-* The associated image file must be deleted before the beverage database record is deleted. Remove the image resource record as part of the same database transaction that deletes the beverage.
-* If `image` is `null` or the referenced image file no longer exists, deletion of the database records may proceed normally.
+* The associated image file must be deleted before the beverage database record is deleted.
+* If `image` is `null` or the referenced image file no longer exists, deletion of the beverage database record may proceed normally.
 * If deleting an existing image file fails, the endpoint must not delete the beverage database record and should return `500 Internal Server Error` with an empty response body.
 
 **Done when**
@@ -28,7 +28,7 @@
 * `backend/tests/test_delete_beverage.py` covers:
   * An authenticated `beverage_manager` can delete an existing beverage and receives `204 No Content` with an empty body.
   * The deleted beverage no longer exists in the database.
-  * A beverage with an associated image file deletes that file, its `BeverageImage` record, and the beverage database record.
+  * A beverage with an associated image file deletes that file and the beverage database record.
   * A beverage with no image (`image == null`) is deleted normally.
   * A beverage whose image file is already missing is deleted normally and does not leave an orphaned database record.
   * An image deletion failure prevents database deletion and returns `500 Internal Server Error` with an empty body.
