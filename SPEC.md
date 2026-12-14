@@ -4,7 +4,7 @@
 
 A self-hostable web app for a small group to manage its beverage stock, record consumption, and calculate what each person owes. The baseline MVP has four slices:
 
-1. **Accounts and roles:** Consumers can register and log in; public registration creates a `consumer`. A trusted setup assigns the `beverage_manager` role. Managers can also act as consumers.
+1. **Accounts, roles and authentication:** Consumers can register and log in; public registration creates a `consumer`. A trusted setup assigns the `beverage_manager` role. Managers can also act as consumers.
 2. **Beverage inventory:** Managers create, view, update, and delete beverages, including descriptions and images. Consumers can view the available beverages.
 3. **Consumption:** An authenticated consumer records one unit of a beverage at a time.
 4. **Billing and payments:** A manager creates per-consumer statements when needed and records payments received outside the app.
