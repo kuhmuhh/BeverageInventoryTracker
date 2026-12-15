@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "deny": [
+      "Edit(./backend/tests/**)",
+      "Edit(./specs/**)",
+      "Edit(./SPEC.md)"
+    ],
+    "allow": [
+      "Bash(python manage.py makemigrations *)",
+      "Bash(python manage.py migrate *)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Development mode: implement the spec. The backend is Django Ninja in backend/, the frontend is React with TypeScript in frontend/. Write .ts and .tsx files, not .js or .jsx. The frontend is tested by hand, so list what the user should check in the browser. Tests and specs are locked, including through shell commands. If a test looks wrong, stop and report it.'"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/agent_hooks/hooks.py\" guard --tool claude --mode development"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -f \"$CLAUDE_PROJECT_DIR/Makefile\" ] || python3 \"$CLAUDE_PROJECT_DIR/tools/agent_hooks/hooks.py\" gate --tool claude"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,130 @@
+# Office Beverage & Coffee Inventory Tracker
+
+A self-hostable web app for a small group to manage its beverage stock, record consumption and work out what each person owes. See [SPEC.md](SPEC.md) for the scope and definition of done, and [specs/](specs/) for the individual features.
+
+**Stack:** Django Ninja and SQLite in `backend/`, React with TypeScript in `frontend/`. There is no application code yet; the repository currently holds the specs, the agent setup and the backend's package list.
+
+## From clean clone to first agent run
+
+You need Git, Python 3.12 or newer and Claude Code (see [versions](#tools-and-versions)), plus a Claude account.
+
+1. Clone the repository:
+
+   ```bash
+   git clone git@github.com:kuhmuhh/BeverageInventoryTracker.git
+   cd BeverageInventoryTracker
+   ```
+
+2. Create a virtual environment and install the Python packages:
+
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r backend/requirements.txt
+   ```
+
+3. Check that the hooks work. All tests should pass:
+
+   ```bash
+   pytest tools/agent_hooks
+   ```
+
+4. Start Claude in testing mode. Sign in if asked, and accept the prompt to trust the folder, otherwise the allow rules are ignored:
+
+   ```bash
+   claude --strict-mcp-config --settings .claude/testing.json
+   ```
+
+5. Send a first prompt that changes nothing:
+
+   ```text
+   Explain what this project does and which files you may edit in this mode. Do not change any files.
+   ```
+
+6. Check that a lock holds. This edit should be refused:
+
+   ```text
+   Create backend/api/check.py containing: A = 1
+   ```
+
+## Two modes
+
+The agent never edits both the code and the tests that judge it.
+
+| Mode | Start with | May edit | Locked |
+|---|---|---|---|
+| Testing | `claude --strict-mcp-config --settings .claude/testing.json` | `backend/tests/` | everything else in the project |
+| Development | `claude --strict-mcp-config --settings .claude/development.json` | application code | `backend/tests/`, `specs/`, `SPEC.md` |
+
+For each feature, write the tests from the spec in testing mode, review and commit them, then implement in development mode until they pass. Sessions started without `--settings` only get the shared rules.
+
+## Permission plan
+
+Shared rules are in [.claude/settings.json](.claude/settings.json). The modes add [testing.json](.claude/testing.json) and [development.json](.claude/development.json). Deny wins over ask, and ask wins over allow. Anything not listed follows Claude Code's defaults for the active permission mode.
+
+### Allow
+
+| Rule | Mode | Reason |
+|---|---|---|
+| `make test`, `make lint`, `pytest` | all | The agent needs quick feedback, and these are the project's own checks. |
+| `ruff check`, `manage.py check` | all | They report problems in the backend without needing approval each time. |
+| npm scripts `lint`, `typecheck`, `build` | all | They check the frontend. Only these named scripts are allowed, not every npm script. |
+| File edits (`acceptEdits`) | testing, development | Edits are easy to review and undo with Git, and the locks below still apply. |
+| `manage.py makemigrations`, `migrate` | development | Model changes need them, and they only affect the local SQLite database. |
+| `mutmut run`, `results`, `show` | testing | They measure the tests on a copy of the code. |
+
+### Ask
+
+| Rule | Mode | Reason |
+|---|---|---|
+| `git push` | all | It publishes work to others, so a person decides. |
+| `npm install`, `pip install` | all | Packages run third-party code and add dependencies. |
+| Edit `pyproject.toml`, `Makefile`, `package.json`, TypeScript and ESLint config | all | These files define the checks, so a change could quietly weaken them. Testing mode locks them completely. |
+
+### Deny
+
+| Rule | Mode | Reason |
+|---|---|---|
+| Read or edit `.env` files | all | Credentials live there and must not enter the agent's context. |
+| Edit `.claude/`, `tools/agent_hooks/` | all | The agent must not loosen its own rules. |
+| Edit `package-lock.json`, `node_modules/` | all | npm generates them; manual edits could hide a changed dependency. |
+| Edit `backend/tests/` | development | The agent could make a failing test pass by weakening it. |
+| Edit application code | testing | The agent could hide a bug or remove a mutant by changing the code. |
+| Edit `specs/`, `SPEC.md` | testing, development | Expected results come from the spec, so the agent must not change it to fit its work. |
+| `mutmut apply` | testing | It writes a deliberate bug into the real code. |
+
+**Known limit:** the edit locks cover Claude's file tools and the shell commands it recognizes. A script the agent runs could still write to a locked file, so check `git status` after each session.
+
+## Hooks
+
+All hooks call [tools/agent_hooks/hooks.py](tools/agent_hooks/hooks.py), which started as the course's lab kit script.
+
+| Hook | When it runs | What it does |
+|---|---|---|
+| Guard | before shell commands and edits | Blocks force-pushes, `--no-verify`, `git reset --hard`, piping downloads into a shell, skip markers in tests, and edits outside the current mode. |
+| Lint | after each edit | Runs Ruff on Python files and ESLint on frontend files, and reports what they cannot fix. |
+| Gate | when the agent wants to stop, development mode only | Runs `make lint` and `make test` if code changed. The agent gets up to three tries to fix failures. |
+| Mode message | at session start, both modes | Tells the agent the rules of the current mode. |
+
+The ESLint check is inactive until `frontend/` has ESLint installed, and the gate is inactive until the repository has a `Makefile`.
+
+## Tools and versions
+
+These are the versions we use. Python packages are pinned in [backend/requirements.txt](backend/requirements.txt).
+
+| CLI | Version | Used for |
+|---|---|---|
+| Claude Code | 2.1.347 | the agent |
+| Git | 2.54.0 | version control, and finding changed files for the gate |
+| Python | 3.15.2 | the hooks and the backend (3.12 or newer) |
+| pytest | 9.2.0 | testing the hooks |
+| Ruff | 0.17.7 | linting Python after edits |
+| mutmut | 3.10.0 | mutation testing, once there is code to test |
+
+Node, npm, Make and ESLint appear in the rules but are not needed yet. Add their versions here when the application code is added.
+
+**MCP servers:** none. The repository configures no MCP servers, and `--strict-mcp-config` keeps servers from personal Claude accounts out of project sessions.
+
+## Baseline and budget
+
+We use Claude Code with the Claude Pro plan.

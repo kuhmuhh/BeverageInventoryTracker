@@ -11,12 +11,12 @@ import pytest
 HOOKS = Path(__file__).with_name("hooks.py")
 
 
-def run(command: str, tool: str, payload: dict, root: Path | None = None):
+def run(command: str, tool: str, payload: dict, root: Path | None = None, mode: str = ""):
     env = {**os.environ}
     if root is not None:
         env["AGENT_HOOKS_ROOT"] = str(root)
     r = subprocess.run(
-        [sys.executable, str(HOOKS), command, "--tool", tool],
+        [sys.executable, str(HOOKS), command, "--tool", tool, *(["--mode", mode] if mode else [])],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
@@ -71,6 +71,34 @@ def test_claude_allows_normal_test_edits():
         "tool_input": {"file_path": "tests/test_new.py", "content": "def test_x():\n    assert 1"},
     }
     assert run("guard", "claude", payload)[1] is None
+
+
+def test_claude_blocks_skipping_a_backend_test():
+    payload = {
+        "tool_name": "Edit",
+        "tool_input": {"file_path": "backend/tests/test_x.py", "new_string": "@pytest.mark.skip"},
+    }
+    _, out, _ = run("guard", "claude", payload)
+    assert "weaken tests" in out["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    ("mode", "path", "blocked"),
+    [
+        ("testing", "backend/tests/test_x.py", False),
+        ("testing", "backend/api/beverages.py", True),
+        ("testing", "backend/a_new_app/models.py", True),
+        ("testing", "backend/tests/../api/beverages.py", True),
+        ("testing", "pyproject.toml", True),
+        ("testing", "/somewhere/else/notes.md", False),
+        ("development", "backend/api/beverages.py", False),
+        ("development", "backend/tests/test_x.py", True),
+    ],
+)
+def test_modes_lock_the_code_or_the_tests(mode, path, blocked):
+    payload = {"tool_name": "Write", "tool_input": {"file_path": path, "content": "x = 1"}}
+    _, out, _ = run("guard", "claude", payload, mode=mode)
+    assert (out is not None) == blocked
 
 
 # ----------------------------------------------------------------- guard: Codex CLI
@@ -132,6 +160,30 @@ def test_gate_blocks_until_tests_pass_then_gives_up(tmp_path):
     assert reasons[3] is None  # after 3 tries the agent may stop and report
 
 
+@pytest.mark.parametrize("path", ["frontend/src/App.tsx", "backend/api/auth.py"])
+def test_gate_runs_for_code_in_a_new_folder(tmp_path, path):
+    root = make_project(tmp_path, test_passes=False)
+    (root / "app.py").unlink()
+    assert run("gate", "claude", {"session_id": f"none-{tmp_path.name}"}, root)[1] is None
+    (root / path).parent.mkdir(parents=True)
+    (root / path).write_text("x\n")
+    out = run("gate", "claude", {"session_id": f"new-{tmp_path.name}"}, root)[1]
+    assert out["decision"] == "block"
+
+
+@pytest.mark.parametrize(("exit_code", "expected"), [(0, 0), (1, 2), (2, 0)])
+def test_claude_lint_reports_eslint_errors(tmp_path, exit_code, expected):
+    eslint = tmp_path / "frontend/node_modules/.bin/eslint"
+    eslint.parent.mkdir(parents=True)
+    eslint.write_text(f"#!/bin/sh\necho no-unused-vars\nexit {exit_code}\n")
+    eslint.chmod(0o755)
+    (tmp_path / "frontend/App.tsx").write_text("const x = 1\n")
+    payload = {"tool_input": {"file_path": "frontend/App.tsx"}}
+    code, _, err = run("lint", "claude", payload, tmp_path)
+    assert code == expected
+    assert ("no-unused-vars" in err) == (expected == 2)
+
+
 def test_gate_allows_stop_when_green(tmp_path):
     root = make_project(tmp_path, test_passes=True)
     assert run("gate", "codex", {"session_id": "green"}, root)[1] is None
@@ -147,6 +199,6 @@ def test_claude_lint_reports_unfixable_errors_on_stderr(tmp_path):
     root = make_project(tmp_path, test_passes=True)
     (root / "bad.py").write_text("def f():\n    return undefined_name\n")
     code, _, err = run("lint", "claude", {"tool_input": {"file_path": "bad.py"}}, root)
-    if "ruff" not in err and code == 0:
+    if not err and code == 0:
         pytest.skip("ruff not installed")
     assert code == 2 and "F821" in err

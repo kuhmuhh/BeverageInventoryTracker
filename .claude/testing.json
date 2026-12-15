@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(mutmut run *)",
+      "Bash(mutmut results *)",
+      "Bash(mutmut show *)"
+    ],
+    "deny": [
+      "Edit(./backend/api/**)",
+      "Edit(./backend/beverages/**)",
+      "Edit(./backend/users/**)",
+      "Edit(./frontend/**)",
+      "Edit(./specs/**)",
+      "Edit(./SPEC.md)",
+      "Edit(**/pyproject.toml)",
+      "Edit(**/Makefile)",
+      "Bash(mutmut apply *)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Testing mode: only backend/tests/ may change, including through shell commands. Take expected values from SPEC.md and specs/, never from current output. If the spec is silent, ask. If a test reveals a bug, keep the test and report the bug. Never add pragma: no mutate; propose equivalent mutants to the user.'"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/agent_hooks/hooks.py\" guard --tool claude --mode testing"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -51,13 +51,27 @@ BLOCKED_COMMANDS = [
     (r"\b(curl|wget)\b[^|]*\|\s*(ba|z)?sh\b", "Piping a download into a shell is not allowed."),
 ]
 
-# Edits to tests/ that make a failing test "pass" without fixing the code.
+# Where the tests live.
+TEST_DIRS = ("tests/", "backend/tests/")
+
+# Edits to tests that make a failing test "pass" without fixing the code.
 TEST_WEAKENING = [
     r"pytest\.mark\.skip",
     r"pytest\.skip\(",
     r"pytest\.mark\.xfail",
     r"assert\s+True\b",
 ]
+
+# Optional modes (guard --mode ...), so the agent never edits both the code and its judge.
+# Set by .claude/testing.json and .claude/development.json.
+MODES = ("development", "testing")
+
+# The React app, and the file types its linter checks.
+FRONTEND_DIR = "frontend"
+FRONTEND_SUFFIXES = (".ts", ".tsx", ".js", ".jsx")
+
+# The stop gate runs when one of these changed.
+CODE_SUFFIXES = (".py", *FRONTEND_SUFFIXES, ".css")
 
 # The stop gate gives the agent this many tries to get lint + tests green.
 MAX_GATE_ATTEMPTS = 3
@@ -80,16 +94,33 @@ def check_command(command: str) -> Decision:
 
 
 def _relative(path: str) -> str:
-    p = Path(path)
-    if p.is_absolute():
-        try:
-            p = p.resolve().relative_to(ROOT.resolve())
-        except ValueError:
-            return str(p)
-    return p.as_posix().removeprefix("./")
+    p = (ROOT / path).resolve()  # an absolute path replaces ROOT; ".." is resolved
+    try:
+        return p.relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return str(p)
 
 
-def check_edit(path: str, new_text: str = "") -> Decision:
+def check_mode(rel: str, mode: str | None) -> Decision:
+    if Path(rel).is_absolute():  # outside the project
+        return ALLOW
+    is_test = rel.startswith(TEST_DIRS)
+    if mode == "testing" and not is_test:
+        return Decision(
+            True,
+            f"Blocked by testing mode: {rel} is locked, only tests may change. "
+            "If a test reveals a bug, report it instead of fixing it.",
+        )
+    if mode == "development" and is_test:
+        return Decision(
+            True,
+            f"Blocked by development mode: {rel} is locked. Fix the code, "
+            "or stop and report why the test looks wrong.",
+        )
+    return ALLOW
+
+
+def check_edit(path: str, new_text: str = "", mode: str | None = None) -> Decision:
     rel = _relative(path)
     for pattern in PROTECTED_PATHS:
         if fnmatch.fnmatch(rel, pattern):
@@ -98,13 +129,13 @@ def check_edit(path: str, new_text: str = "") -> Decision:
                 f"Blocked by project policy: {rel} holds secrets or guardrails. "
                 "A human edits it by hand.",
             )
-    if rel.startswith("tests/") and any(re.search(p, new_text) for p in TEST_WEAKENING):
+    if rel.startswith(TEST_DIRS) and any(re.search(p, new_text) for p in TEST_WEAKENING):
         return Decision(
             True,
             "Blocked by project policy: don't skip or weaken tests to make them pass. "
             "Fix the code, or stop and report what is failing.",
         )
-    return ALLOW
+    return check_mode(rel, mode)
 
 
 # --------------------------------------------------------------------------- HELPERS
@@ -131,9 +162,10 @@ def _as_text(value) -> str:
 
 
 def _ruff() -> list[str] | None:
-    venv = ROOT / ".venv" / "bin" / "ruff"
-    if venv.exists():
-        return [str(venv)]
+    for folder in (ROOT, ROOT / "backend"):
+        venv = folder / ".venv" / "bin" / "ruff"
+        if venv.exists():
+            return [str(venv)]
     found = shutil.which("ruff")
     return [found] if found else None
 
@@ -156,11 +188,30 @@ def lint_files(paths: list[str]) -> str:
     return "" if result.returncode == 0 else result.stdout.strip()
 
 
-def python_changed() -> bool:
+def lint_frontend(paths: list[str]) -> str:
+    """Auto-fix files in frontend/ with the project's ESLint; return the errors that remain."""
+    frontend = ROOT / FRONTEND_DIR
+    eslint = frontend / "node_modules" / ".bin" / "eslint"
+    targets = [
+        str(ROOT / rel)
+        for rel in map(_relative, paths)
+        if rel.startswith(f"{FRONTEND_DIR}/") and rel.endswith(FRONTEND_SUFFIXES)
+    ]
+    targets = [t for t in targets if Path(t).exists()]
+    if not eslint.exists() or not targets:
+        return ""
+    result = subprocess.run(
+        [str(eslint), "--fix", *targets], cwd=frontend, capture_output=True, text=True
+    )
+    # 1 = lint errors; anything higher means ESLint itself could not run
+    return result.stdout.strip() if result.returncode == 1 else ""
+
+
+def code_changed() -> bool:
     out = subprocess.run(
-        ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True
+        ["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT, capture_output=True, text=True
     ).stdout
-    return any(line.rstrip().endswith(".py") for line in out.splitlines())
+    return any(line.rstrip().rstrip('"').endswith(CODE_SUFFIXES) for line in out.splitlines())
 
 
 def run_gate() -> tuple[bool, str]:
@@ -207,7 +258,7 @@ def edits_from_payload(tool: str, payload: dict) -> tuple[list[str], list[tuple[
     return commands, edits
 
 
-def guard(tool: str, payload: dict) -> int:
+def guard(tool: str, payload: dict, mode: str | None = None) -> int:
     commands, edits = edits_from_payload(tool, payload)
     decision = ALLOW
     for command in commands:
@@ -216,7 +267,7 @@ def guard(tool: str, payload: dict) -> int:
             break
     if not decision.block:
         for path, text in edits:
-            decision = check_edit(path, text)
+            decision = check_edit(path, text, mode)
             if decision.block:
                 break
 
@@ -249,10 +300,11 @@ def lint(tool: str, payload: dict) -> int:
     else:
         paths = [(payload.get("tool_input") or {}).get("file_path", "")]
 
-    errors = lint_files([p for p in paths if p])
+    paths = [p for p in paths if p]
+    errors = "\n".join(filter(None, [lint_files(paths), lint_frontend(paths)]))
     if not errors:
         return 0
-    message = f"ruff found problems it could not fix automatically:\n{errors}"
+    message = f"The linter found problems it could not fix automatically:\n{errors}"
     if tool == "claude":
         print(message, file=sys.stderr)  # exit 2: Claude sees stderr; the edit already happened
         return 2
@@ -265,7 +317,7 @@ def lint(tool: str, payload: dict) -> int:
 def gate(tool: str, payload: dict) -> int:
     if tool == "cursor" and payload.get("status") not in (None, "completed"):
         return 0  # the user aborted, or the run errored: don't loop
-    if not python_changed():
+    if not code_changed():
         return 0
     session = str(payload.get("session_id") or payload.get("conversation_id") or "default")
     counter = _attempts_file(session)
@@ -298,11 +350,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["guard", "lint", "gate"])
     parser.add_argument("--tool", choices=["claude", "codex", "cursor"], required=True)
+    parser.add_argument("--mode", choices=MODES, help="guard only: lock the code or the tests")
     args = parser.parse_args()
     raw = sys.stdin.read()
     payload = json.loads(raw) if raw.strip() else {}
     handler = {"guard": guard, "lint": lint, "gate": gate}[args.command]
     try:
+        if args.command == "guard":
+            return guard(args.tool, payload, args.mode)
         return handler(args.tool, payload)
     except Exception as exc:  # a broken hook must never wedge the agent
         print(f"agent hook error ({args.command}): {exc}", file=sys.stderr)
