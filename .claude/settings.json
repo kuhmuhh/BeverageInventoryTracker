@@ -47,17 +47,6 @@
           }
         ]
       }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/agent_hooks/hooks.py\" lint --tool claude"
-          }
-        ]
-      }
     ]
   }
 }

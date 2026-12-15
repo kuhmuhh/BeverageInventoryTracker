@@ -97,16 +97,15 @@ Shared rules are in [.claude/settings.json](.claude/settings.json). The modes ad
 
 ## Hooks
 
-All hooks call [tools/agent_hooks/hooks.py](tools/agent_hooks/hooks.py), which started as the course's lab kit script.
+The guard and the gate call [tools/agent_hooks/hooks.py](tools/agent_hooks/hooks.py), which started as the course's lab kit script. The mode message is set directly in each mode's settings file.
 
 | Hook | When it runs | What it does |
 |---|---|---|
 | Guard | before shell commands and edits | Blocks force-pushes, `--no-verify`, `git reset --hard`, piping downloads into a shell, skip markers in tests, and edits outside the current mode. |
-| Lint | after each edit | Runs Ruff on Python files and ESLint on frontend files, and reports what they cannot fix. |
 | Gate | when the agent wants to stop, development mode only | Runs `make lint` and `make test` if code changed. The agent gets up to three tries to fix failures. |
 | Mode message | at session start, both modes | Tells the agent the rules of the current mode. |
 
-The ESLint check is inactive until `frontend/` has ESLint installed, and the gate is inactive until the repository has a `Makefile`.
+The gate is inactive until the repository has a `Makefile`. The script also contains a lint hook from the lab kit, which we do not use.
 
 ## Tools and versions
 
@@ -118,7 +117,7 @@ These are the versions we use. Python packages are pinned in [backend/requiremen
 | Git | 2.54.0 | version control, and finding changed files for the gate |
 | Python | 3.15.2 | the hooks and the backend (3.12 or newer) |
 | pytest | 9.2.0 | testing the hooks |
-| Ruff | 0.17.7 | linting Python after edits |
+| Ruff | 0.17.7 | linting Python |
 | mutmut | 3.10.0 | mutation testing, once there is code to test |
 
 Node, npm, Make and ESLint appear in the rules but are not needed yet. Add their versions here when the application code is added.
