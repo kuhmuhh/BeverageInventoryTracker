@@ -34,7 +34,6 @@
  
 
 **Constraints**
-* Built with Django Ninja using Django's authentication/user model (extended with a `role` field supporting `consumer` and `beverage_manager`, defaulting to `consumer`).
 
 * `username` and `email` must be unique in the database (case-insensitive check recommended for email).
 
@@ -44,7 +43,7 @@
 
 * Passwords must be securely hashed using Django's built-in password hashers (`make_password`) and must never be stored in plaintext or returned in API responses.
 
-* No new third-party dependencies beyond Django and Django Ninja.
+* No new third-party dependencies beyond Django and Django Ninja, PyJWT.
 
 **Done when:**
 
@@ -64,7 +63,7 @@
 
 **Out of scope:** 
 
-* Login / JWT or session token generation (`POST /api/auth/login`) (upon receiving a `201` response, the frontend is responsible for initiating an auto-login using the user credentials it still holds).
+* Login / JWT token generation (`POST /api/auth/login`) (upon receiving a `201` response, the frontend is responsible for initiating an auto-login using the user credentials it still holds).
 
 * Promoting users to `beverage_manager` (handled via a separate admin endpoint or Django management command).
 
@@ -74,7 +73,7 @@
 
 **Start from:** 
 
-* `backend/users/models.py` (custom user model with `role` field)
+* `backend/models/users.py` (custom user model with `role` field)
 
 * `backend/api/auth.py` (Django Ninja router & Pydantic schemas)
 

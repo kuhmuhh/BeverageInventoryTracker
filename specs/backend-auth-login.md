@@ -77,6 +77,6 @@
 
 **Start from**
 
-* `backend/users/models.py` (custom user model with `role` field)
+* `backend/models/users.py` (custom user model with `role` field)
 * `backend/api/auth.py` (Django Ninja router, Pydantic schemas, & token generation/auth dependency)
 * `backend/tests/test_auth_login.py`
