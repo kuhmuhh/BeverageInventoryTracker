@@ -13,7 +13,10 @@
       "Edit(./SPEC.md)",
       "Edit(**/pyproject.toml)",
       "Edit(**/Makefile)",
-      "Bash(mutmut apply *)"
+      "Bash(mutmut apply *)",
+      "Edit(./backend/api/**)",
+      "Edit(./backend/config/**)",
+      "Edit(./backend/manage.py)"
     ]
   },
   "hooks": {
