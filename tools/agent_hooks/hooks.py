@@ -63,8 +63,8 @@ TEST_WEAKENING = [
 ]
 
 # Optional modes (guard --mode ...), so the agent never edits both the code and its judge.
-# Set by .claude/testing.json and .claude/development.json.
-MODES = ("development", "testing")
+# Set by .claude/test-writer.json and .claude/code-writer.json.
+MODES = ("code-writer", "test-writer")
 
 # The React app, and the file types its linter checks.
 FRONTEND_DIR = "frontend"
@@ -105,16 +105,16 @@ def check_mode(rel: str, mode: str | None) -> Decision:
     if Path(rel).is_absolute():  # outside the project
         return ALLOW
     is_test = rel.startswith(TEST_DIRS)
-    if mode == "testing" and not is_test:
+    if mode == "test-writer" and not is_test:
         return Decision(
             True,
-            f"Blocked by testing mode: {rel} is locked, only tests may change. "
+            f"Blocked by Test-Writer mode: {rel} is locked, only tests may change. "
             "If a test reveals a bug, report it instead of fixing it.",
         )
-    if mode == "development" and is_test:
+    if mode == "code-writer" and is_test:
         return Decision(
             True,
-            f"Blocked by development mode: {rel} is locked. Fix the code, "
+            f"Blocked by Code-Writer mode: {rel} is locked. Fix the code, "
             "or stop and report why the test looks wrong.",
         )
     return ALLOW

@@ -85,14 +85,14 @@ def test_claude_blocks_skipping_a_backend_test():
 @pytest.mark.parametrize(
     ("mode", "path", "blocked"),
     [
-        ("testing", "backend/tests/test_x.py", False),
-        ("testing", "backend/api/beverages.py", True),
-        ("testing", "backend/a_new_app/models.py", True),
-        ("testing", "backend/tests/../api/beverages.py", True),
-        ("testing", "pyproject.toml", True),
-        ("testing", "/somewhere/else/notes.md", False),
-        ("development", "backend/api/beverages.py", False),
-        ("development", "backend/tests/test_x.py", True),
+        ("test-writer", "backend/tests/test_x.py", False),
+        ("test-writer", "backend/api/beverages.py", True),
+        ("test-writer", "backend/a_new_app/models.py", True),
+        ("test-writer", "backend/tests/../api/beverages.py", True),
+        ("test-writer", "pyproject.toml", True),
+        ("test-writer", "/somewhere/else/notes.md", False),
+        ("code-writer", "backend/api/beverages.py", False),
+        ("code-writer", "backend/tests/test_x.py", True),
     ],
 )
 def test_modes_lock_the_code_or_the_tests(mode, path, blocked):

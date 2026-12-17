@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Development mode: implement the spec. The backend is Django Ninja in backend/, the frontend is React with TypeScript in frontend/. Write .ts and .tsx files, not .js or .jsx. The frontend is tested by hand, so list what the user should check in the browser. Tests and specs are locked, including through shell commands. If a test looks wrong, stop and report it.'"
+            "command": "echo 'Code-Writer mode: implement the spec. The backend is Django Ninja in backend/, the frontend is React with TypeScript in frontend/. Write .ts and .tsx files, not .js or .jsx. The frontend is tested by hand, so list what the user should check in the browser. Tests and specs are locked, including through shell commands. If a test looks wrong, stop and report it.'"
           }
         ]
       }
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/agent_hooks/hooks.py\" guard --tool claude --mode development"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/agent_hooks/hooks.py\" guard --tool claude --mode code-writer"
           }
         ]
       }

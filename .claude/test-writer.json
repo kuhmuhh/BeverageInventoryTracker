@@ -8,9 +8,6 @@
       "Bash(mutmut show *)"
     ],
     "deny": [
-      "Edit(./backend/api/**)",
-      "Edit(./backend/beverages/**)",
-      "Edit(./backend/users/**)",
       "Edit(./frontend/**)",
       "Edit(./specs/**)",
       "Edit(./SPEC.md)",
@@ -25,7 +22,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Testing mode: only backend/tests/ may change, including through shell commands. Take expected values from SPEC.md and specs/, never from current output. If the spec is silent, ask. If a test reveals a bug, keep the test and report the bug. Never add pragma: no mutate; propose equivalent mutants to the user.'"
+            "command": "echo 'Test-Writer mode: only backend/tests/ may change, including through shell commands. Take expected values from SPEC.md and specs/, never from current output. If the spec is silent, ask. If a test reveals a bug, keep the test and report the bug. Never add pragma: no mutate; propose equivalent mutants to the user.'"
           }
         ]
       }
@@ -36,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/agent_hooks/hooks.py\" guard --tool claude --mode testing"
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/agent_hooks/hooks.py\" guard --tool claude --mode test-writer"
           }
         ]
       }

@@ -29,10 +29,10 @@ You need Git, Python 3.12 or newer and Claude Code (see [versions](#tools-and-ve
    pytest tools/agent_hooks
    ```
 
-4. Start Claude in testing mode. Sign in if asked, and accept the prompt to trust the folder, otherwise the allow rules are ignored:
+4. Start Claude in Test-Writer mode. Sign in if asked, and accept the prompt to trust the folder, otherwise the allow rules are ignored:
 
    ```bash
-   claude --strict-mcp-config --settings .claude/testing.json
+   claude --strict-mcp-config --settings .claude/test-writer.json
    ```
 
 5. Send a first prompt that changes nothing:
@@ -53,14 +53,14 @@ The agent never edits both the code and the tests that judge it.
 
 | Mode | Start with | May edit | Locked |
 |---|---|---|---|
-| Testing | `claude --strict-mcp-config --settings .claude/testing.json` | `backend/tests/` | everything else in the project |
-| Development | `claude --strict-mcp-config --settings .claude/development.json` | application code | `backend/tests/`, `specs/`, `SPEC.md` |
+| Test-Writer | `claude --strict-mcp-config --settings .claude/test-writer.json` | `backend/tests/` | everything else in the project |
+| Code-Writer | `claude --strict-mcp-config --settings .claude/code-writer.json` | application code | `backend/tests/`, `specs/`, `SPEC.md` |
 
-For each feature, write the tests from the spec in testing mode, review and commit them, then implement in development mode until they pass. Sessions started without `--settings` only get the shared rules.
+For each feature, write the tests from the spec in Test-Writer mode, review and commit them, then implement in Code-Writer mode until they pass. Sessions started without `--settings` only get the shared rules.
 
 ## Permission plan
 
-Shared rules are in [.claude/settings.json](.claude/settings.json). The modes add [testing.json](.claude/testing.json) and [development.json](.claude/development.json). Deny wins over ask, and ask wins over allow. Anything not listed follows Claude Code's defaults for the active permission mode.
+Shared rules are in [.claude/settings.json](.claude/settings.json). The modes add [test-writer.json](.claude/test-writer.json) and [code-writer.json](.claude/code-writer.json). Deny wins over ask, and ask wins over allow. Anything not listed follows Claude Code's defaults for the active permission mode.
 
 ### Allow
 
@@ -69,9 +69,9 @@ Shared rules are in [.claude/settings.json](.claude/settings.json). The modes ad
 | `make test`, `make lint`, `pytest` | all | The agent needs quick feedback, and these are the project's own checks. |
 | `ruff check`, `manage.py check` | all | They report problems in the backend without needing approval each time. |
 | npm scripts `lint`, `typecheck`, `build` | all | They check the frontend. Only these named scripts are allowed, not every npm script. |
-| File edits (`acceptEdits`) | testing, development | Edits are easy to review and undo with Git, and the locks below still apply. |
-| `manage.py makemigrations`, `migrate` | development | Model changes need them, and they only affect the local SQLite database. |
-| `mutmut run`, `results`, `show` | testing | They measure the tests on a copy of the code. |
+| File edits (`acceptEdits`) | Test-Writer, Code-Writer | Edits are easy to review and undo with Git, and the locks below still apply. |
+| `manage.py makemigrations`, `migrate` | Code-Writer | Model changes need them, and they only affect the local SQLite database. |
+| `mutmut run`, `results`, `show` | Test-Writer | They measure the tests on a copy of the code. |
 
 ### Ask
 
@@ -79,7 +79,7 @@ Shared rules are in [.claude/settings.json](.claude/settings.json). The modes ad
 |---|---|---|
 | `git push` | all | It publishes work to others, so a person decides. |
 | `npm install`, `pip install` | all | Packages run third-party code and add dependencies. |
-| Edit `pyproject.toml`, `Makefile`, `package.json`, TypeScript and ESLint config | all | These files define the checks, so a change could quietly weaken them. Testing mode locks them completely. |
+| Edit `pyproject.toml`, `Makefile`, `package.json`, TypeScript and ESLint config | all | These files define the checks, so a change could quietly weaken them. Test-Writer mode locks them completely. |
 
 ### Deny
 
@@ -88,10 +88,10 @@ Shared rules are in [.claude/settings.json](.claude/settings.json). The modes ad
 | Read or edit `.env` files | all | Credentials live there and must not enter the agent's context. |
 | Edit `.claude/`, `tools/agent_hooks/` | all | The agent must not loosen its own rules. |
 | Edit `package-lock.json`, `node_modules/` | all | npm generates them; manual edits could hide a changed dependency. |
-| Edit `backend/tests/` | development | The agent could make a failing test pass by weakening it. |
-| Edit application code | testing | The agent could hide a bug or remove a mutant by changing the code. |
-| Edit `specs/`, `SPEC.md` | testing, development | Expected results come from the spec, so the agent must not change it to fit its work. |
-| `mutmut apply` | testing | It writes a deliberate bug into the real code. |
+| Edit `backend/tests/` | Code-Writer | The agent could make a failing test pass by weakening it. |
+| Edit application code | Test-Writer | The agent could hide a bug or remove a mutant by changing the code. |
+| Edit `specs/`, `SPEC.md` | Test-Writer, Code-Writer | Expected results come from the spec, so the agent must not change it to fit its work. |
+| `mutmut apply` | Test-Writer | It writes a deliberate bug into the real code. |
 
 **Known limit:** the edit locks cover Claude's file tools and the shell commands it recognizes. A script the agent runs could still write to a locked file, so check `git status` after each session.
 
@@ -102,7 +102,7 @@ The guard and the gate call [tools/agent_hooks/hooks.py](tools/agent_hooks/hooks
 | Hook | When it runs | What it does |
 |---|---|---|
 | Guard | before shell commands and edits | Blocks force-pushes, `--no-verify`, `git reset --hard`, piping downloads into a shell, skip markers in tests, and edits outside the current mode. |
-| Gate | when the agent wants to stop, development mode only | Runs `make lint` and `make test` if code changed. The agent gets up to three tries to fix failures. |
+| Gate | when the agent wants to stop, Code-Writer mode only | Runs `make lint` and `make test` if code changed. The agent gets up to three tries to fix failures. |
 | Mode message | at session start, both modes | Tells the agent the rules of the current mode. |
 
 The gate is inactive until the repository has a `Makefile`. The script also contains a lint hook from the lab kit, which we do not use.
