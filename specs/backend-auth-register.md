@@ -13,7 +13,7 @@
 
     {
       "errors": {
-        "email": ["Email invalid"],
+        "email": ["Email invalid."],
         "password": ["Password is not secure."]
       }
     }
