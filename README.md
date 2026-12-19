@@ -53,6 +53,12 @@ You need Git, Python 3.12 or newer and Claude Code (see [versions](#tools-and-ve
    claude --strict-mcp-config --settings .claude/code-writer.json
    ```
 
+8. Start the Django development server locally to test the backend by hand:
+
+   ```bash
+   python backend/manage.py runserver
+   ```
+
 ## Two modes
 
 By starting the agent in Test-Writer and Code-Writer mode the agent never edits both the code and the tests that judge it at the same time.
