@@ -1,11 +1,15 @@
-"""Auth endpoints (specs/backend-auth-register.md)."""
+"""Auth endpoints (specs/backend-auth-register.md, specs/backend-auth-login.md)."""
 
 import json
+import time
 
+import jwt
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from ninja import Router, Schema, Status
 
 router = Router(tags=["auth"])
@@ -18,6 +22,11 @@ EMAIL_INVALID = "Email invalid."
 PASSWORD_INSECURE = "Password is not secure."
 EMAIL_TAKEN = "Email already registered."
 USERNAME_TAKEN = "Username already taken."
+INVALID_CREDENTIALS = "Invalid login credentials."
+
+LOGIN_FIELDS = ("identifier", "password")
+JWT_ALGORITHM = "HS256"
+TOKEN_LIFETIME_SECONDS = 24 * 60 * 60
 
 # Max length in characters as sent (no trimming), and the error for exceeding it.
 # username/email match the DB columns; 254 is the RFC 5321 address limit.
@@ -37,6 +46,12 @@ class UserOut(Schema):
 
 class ErrorOut(Schema):
     errors: dict[str, list[str]]
+
+
+class LoginOut(Schema):
+    token: str
+    token_type: str
+    user: UserOut
 
 
 def _error_response(status_code, errors):
@@ -134,3 +149,88 @@ def register(request):
         # A concurrent request registered the same username/email first.
         return _error_response(409, find_conflicts(fields["username"], fields["email"]))
     return Status(201, user)
+
+
+class InvalidBody(Exception):
+    """The login body isn't a JSON object, or a field has the wrong type."""
+
+
+def parse_login_body(raw):
+    """Return the login fields as a dict, or None if a field is missing.
+
+    An empty body counts as missing fields. Raises InvalidBody for
+    malformed JSON, a non-object body, or a present non-string field.
+    Extra keys are ignored.
+    """
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except ValueError:  # also covers JSONDecodeError and bad UTF-8
+        raise InvalidBody from None
+    if not isinstance(data, dict):
+        raise InvalidBody
+    if any(name in data and not isinstance(data[name], str) for name in LOGIN_FIELDS):
+        raise InvalidBody
+    if any(name not in data for name in LOGIN_FIELDS):
+        return None
+    return {name: data[name] for name in LOGIN_FIELDS}
+
+
+def authenticate_identifier(identifier, password):
+    """Return the active user whose username or email matches, or None.
+
+    Both lookups are case-insensitive. A username and another user's
+    email can collide (usernames may contain "@"), so every match (at
+    most two) is checked against the password.
+
+    Register never accepts a password longer than its max length, so a
+    longer one can't be right; it's rejected before any hashing.
+    """
+    if len(password) > MAX_LENGTHS["password"][0]:
+        return None
+    User = get_user_model()
+    users = list(
+        User.objects.filter(Q(username__iexact=identifier) | Q(email__iexact=identifier))
+    )
+    if not users:
+        # Hash anyway so unknown identifiers take as long as wrong
+        # passwords (same trick as Django's ModelBackend).
+        User().set_password(password)
+        return None
+    for user in users:
+        if user.check_password(password) and user.is_active:
+            return user
+    return None
+
+
+def create_token(user):
+    """Sign an HS256 JWT with the user's id and role; no sensitive data."""
+    claims = {
+        "sub": str(user.pk),
+        "role": user.role,
+        "exp": int(time.time()) + TOKEN_LIFETIME_SECONDS,
+    }
+    return jwt.encode(claims, settings.SECRET_KEY, algorithm=JWT_ALGORITHM)
+
+
+@router.post(
+    "/login",
+    response={200: LoginOut, 422: ErrorOut},
+    summary="Log in with username or email and get a JWT",
+)
+def login(request):
+    # Every failure that could reveal whether an account exists gives the
+    # same message; only an unreadable body gets "Invalid Body.".
+    try:
+        fields = parse_login_body(request.body)
+    except InvalidBody:
+        return _error_response(422, {"_root": [INVALID_BODY]})
+
+    user = None
+    if fields is not None:
+        user = authenticate_identifier(fields["identifier"], fields["password"])
+    if user is None:
+        return _error_response(422, {"_root": [INVALID_CREDENTIALS]})
+
+    return {"token": create_token(user), "token_type": "bearer", "user": user}
