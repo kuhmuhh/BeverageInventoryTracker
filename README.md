@@ -2,9 +2,9 @@
 
 A self-hostable web app for a small group to manage its beverage stock, record consumption and work out what each person owes. See [SPEC.md](SPEC.md) for the scope and definition of done, and [specs/](specs/) for the individual features.
 
-**Stack:** Django Ninja and SQLite in `backend/`, React with TypeScript in `frontend/`. There is no application code yet; the repository currently holds the specs, the agent setup and the backend's package list.
+**Stack:** Django Ninja and SQLite in `backend/`, React with TypeScript in `frontend/`.
 
-## From clean clone to first agent run
+## Development workflow
 
 You need Git, Python 3.12 or newer and Claude Code (see [versions](#tools-and-versions)), plus a Claude account.
 
@@ -116,7 +116,7 @@ Shared rules are in [.claude/settings.json](.claude/settings.json). The modes ad
 | Edit `specs/`, `SPEC.md` | Test-Writer, Code-Writer | Expected results come from the spec, so the agent must not change it to fit its work. |
 | `mutmut apply` | Test-Writer | It writes a deliberate bug into the real code. |
 
-**Known limit:** the edit locks cover Claude's file tools and the shell commands it recognizes. A script the agent runs could still write to a locked file, so check `git status` after each session.
+**Known limit:** mode locks apply to Claude's file-edit tools. The shell guard blocks specific dangerous commands but does not detect arbitrary shell commands that write to locked files. Review `git status` after each session.
 
 ## Hooks
 
@@ -124,7 +124,7 @@ The guard and the gate call [tools/agent_hooks/hooks.py](tools/agent_hooks/hooks
 
 | Hook | When it runs | What it does |
 |---|---|---|
-| Guard | before shell commands and edits | Blocks force-pushes, `--no-verify`, `git reset --hard`, piping downloads into a shell, skip markers in tests, and edits outside the current mode. |
+| Guard | before shell commands and file edits | Blocks specific dangerous commands, skip markers in tests, and file edits outside the current mode. |
 | Gate | when the agent wants to stop, Code-Writer mode only | Runs `make lint` and `make test` if code changed. The agent gets up to three tries to fix failures. |
 | Mode message | at session start, both modes | Tells the agent the rules of the current mode. |
 

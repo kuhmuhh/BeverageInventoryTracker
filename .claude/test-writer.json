@@ -16,6 +16,7 @@
       "Bash(mutmut apply *)",
       "Edit(./backend/api/**)",
       "Edit(./backend/config/**)",
+      "Edit(./backend/models/**)",
       "Edit(./backend/manage.py)"
     ]
   },
