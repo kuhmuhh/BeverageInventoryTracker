@@ -31,6 +31,10 @@
   * Email already exists in the database: `409 Conflict` on `email` with message `"Email already registered."`.
 
   * Username already exists in the database: `409 Conflict` on `username` with message `"Username already taken."`.
+
+  * Field too long (counted in characters as sent, no trimming): `422` on the field with
+    `"Username too long."` (> 150), `"Email too long."` (> 254) or `"Password too long."` (> 128).
+    A too-long field reports only this message; other fields are still validated and collected.
  
 
 **Constraints**
@@ -45,6 +49,9 @@
 
 * No new third-party dependencies beyond Django and Django Ninja, PyJWT.
 
+* Maximum lengths: `username` ≤ 150, `email` ≤ 254 (RFC 5321), `password` ≤ 128 characters.
+  These match the DB columns and keep SQLite/PostgreSQL behaviour consistent.
+
 **Done when:**
 
 * `tests/test_auth_register.py` covers:
@@ -56,6 +63,8 @@
   * Invalid email (`422`), password < 12 chars / missing uppercase / missing lowercase / missing digit (`422`), and missing body/fields (`422`).
 
   * Multiple simultaneous validation errors are all included in a single `422` response.
+
+  * Length limits: each field at its maximum is accepted; one character more returns `422` with the "too long" message.
 
 * `pytest` passes with >= 85% coverage on the new auth/user modules.
 

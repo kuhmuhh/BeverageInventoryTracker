@@ -8,6 +8,8 @@ Decisions beyond the spec text (agreed with the team before writing these tests)
 - Malformed JSON, non-object bodies, wrong field types, and empty or
   whitespace-only required fields are treated as "Invalid Body." on _root.
 - A missing field yields only the _root error (no per-field errors).
+- Max lengths (characters, as sent): username 150, email 254, password 128.
+  Over the limit: 422 with only "<Field> too long." for that field.
 """
 
 import pytest
@@ -125,6 +127,142 @@ def test_register_multiple_validation_errors_are_collected(client, valid_payload
         "errors": {
             "email": [EMAIL_INVALID],
             "password": [PASSWORD_INSECURE],
+        }
+    }
+    assert user_count() == 0
+
+
+# --------------------------------------------------------------------------
+# 422 Unprocessable Entity - field length limits
+# --------------------------------------------------------------------------
+# Limits: username <= 150, email <= 254, password <= 128 characters
+# (Python len(), counted as sent, no stripping). A too-long field gets only
+# its "too long" message; other fields are still validated and collected.
+
+USERNAME_TOO_LONG = "Username too long."
+EMAIL_TOO_LONG = "Email too long."
+PASSWORD_TOO_LONG = "Password too long."
+
+MAX_USERNAME = 150
+MAX_EMAIL = 254
+MAX_PASSWORD = 128
+
+
+def _email_of_length(length):
+    """A syntactically valid email of exactly `length` characters (70..319).
+
+    64-char local part; the domain is split into labels of at most 63
+    characters (DNS limit), ending in ".com".
+    """
+    local = "a" * 64
+    remaining = length - len(local) - len("@") - len(".com")
+    labels = []
+    while remaining > 0:
+        size = min(63, remaining)
+        if remaining - size == 1:  # a lone "." would leave an empty label
+            size -= 1
+        labels.append("d" * size)
+        remaining -= size + 1  # +1 for the following "."
+    return local + "@" + ".".join(labels) + ".com"
+
+
+def _password_of_length(length):
+    """A password meeting all security criteria with exactly `length` chars."""
+    return "Aa1" + "b" * (length - 3)
+
+
+AT_MAX = {
+    "username": "u" * MAX_USERNAME,
+    "email": _email_of_length(MAX_EMAIL),
+    "password": _password_of_length(MAX_PASSWORD),
+}
+
+OVER_MAX = {
+    "username": ("u" * (MAX_USERNAME + 1), USERNAME_TOO_LONG),
+    "email": (_email_of_length(MAX_EMAIL + 1), EMAIL_TOO_LONG),
+    "password": (_password_of_length(MAX_PASSWORD + 1), PASSWORD_TOO_LONG),
+}
+
+
+def test_length_helpers_build_exact_lengths():
+    assert len(AT_MAX["username"]) == MAX_USERNAME
+    assert len(AT_MAX["email"]) == MAX_EMAIL
+    assert len(AT_MAX["password"]) == MAX_PASSWORD
+    for field, (value, _) in OVER_MAX.items():
+        assert len(value) == len(AT_MAX[field]) + 1
+
+
+@pytest.mark.parametrize("field", ["username", "email", "password"])
+def test_register_field_at_max_length_is_accepted(client, valid_payload, field):
+    valid_payload[field] = AT_MAX[field]
+
+    response = register(client, valid_payload)
+
+    assert response.status_code == 201
+    assert user_count() == 1
+
+
+@pytest.mark.parametrize("field", ["username", "email", "password"])
+def test_register_field_over_max_length_returns_422(client, valid_payload, field):
+    value, message = OVER_MAX[field]
+    valid_payload[field] = value
+
+    response = register(client, valid_payload)
+
+    assert response.status_code == 422
+    assert response.json() == {"errors": {field: [message]}}
+    assert user_count() == 0
+
+
+def test_register_length_counts_characters_not_bytes(client, valid_payload):
+    # 150 characters, but 300 bytes in UTF-8.
+    valid_payload["username"] = "ä" * MAX_USERNAME
+
+    response = register(client, valid_payload)
+
+    assert response.status_code == 201
+    assert user_count() == 1
+
+
+def test_register_too_long_insecure_password_reports_only_too_long(
+    client, valid_payload
+):
+    valid_payload["password"] = "b" * (MAX_PASSWORD + 1)  # no upper, no digit
+
+    response = register(client, valid_payload)
+
+    assert response.status_code == 422
+    assert response.json() == {"errors": {"password": [PASSWORD_TOO_LONG]}}
+    assert user_count() == 0
+
+
+def test_register_too_long_malformed_email_reports_only_too_long(
+    client, valid_payload
+):
+    valid_payload["email"] = "a" * (MAX_EMAIL + 1)  # no "@"
+
+    response = register(client, valid_payload)
+
+    assert response.status_code == 422
+    assert response.json() == {"errors": {"email": [EMAIL_TOO_LONG]}}
+    assert user_count() == 0
+
+
+def test_register_length_errors_are_collected_with_other_errors(
+    client, valid_payload
+):
+    valid_payload["username"] = "u" * (MAX_USERNAME + 1)
+    valid_payload["email"] = "not-an-email"
+    valid_payload["password"] = "b" * (MAX_PASSWORD + 1)
+
+    response = register(client, valid_payload)
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "errors": {
+            "username": [USERNAME_TOO_LONG],
+            "email": [EMAIL_INVALID],
+            "password": [PASSWORD_TOO_LONG],
         }
     }
     assert user_count() == 0
