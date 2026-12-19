@@ -1,3 +1,29 @@
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 testpaths = ["tests"]
+
+# Coverage: run with `pytest --cov` (deliberately not in addopts, so the
+# many pytest runs mutmut starts are not slowed down by coverage tracing).
+[tool.coverage.run]
+source = ["api", "models", "config"]
+branch = true
+omit = [
+    "*/migrations/*",
+    "config/asgi.py",
+    "config/wsgi.py",
+]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+
+[tool.mutmut]
+source_paths = ["api", "models"]
+do_not_mutate = [
+    "models/migrations/*",
+    "models/apps.py",
+    "*/__init__.py",
+]
+# Django needs its settings package inside the mutants/ copy.
+also_copy = ["config", "manage.py"]
+pytest_add_cli_args_test_selection = ["tests"]

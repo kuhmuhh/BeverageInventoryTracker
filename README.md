@@ -47,9 +47,15 @@ You need Git, Python 3.12 or newer and Claude Code (see [versions](#tools-and-ve
    Create backend/api/check.py containing: A = 1
    ```
 
+7. After reviewing and committing the tests, start a separate Claude session in Code-Writer mode to implement the respective functionality (see the principle of test-driven development):
+
+   ```bash
+   claude --strict-mcp-config --settings .claude/code-writer.json
+   ```
+
 ## Two modes
 
-The agent never edits both the code and the tests that judge it.
+By starting the agent in Test-Writer and Code-Writer mode the agent never edits both the code and the tests that judge it at the same time.
 
 | Mode | Start with | May edit | Locked |
 |---|---|---|---|
@@ -57,6 +63,23 @@ The agent never edits both the code and the tests that judge it.
 | Code-Writer | `claude --strict-mcp-config --settings .claude/code-writer.json` | application code | `backend/tests/`, `specs/`, `SPEC.md` |
 
 For each feature, write the tests from the spec in Test-Writer mode, review and commit them, then implement in Code-Writer mode until they pass. Sessions started without `--settings` only get the shared rules.
+
+## Run backend checks manually
+
+Run these commands from `backend/`.
+
+Coverage for the tests, including the configured 85% coverage gate:
+
+```bash
+pytest --cov
+```
+
+Mutation testing:
+
+```bash
+mutmut run
+mutmut results
+```
 
 ## Permission plan
 
@@ -109,14 +132,18 @@ The gate is inactive until the repository has a `Makefile`. The script also cont
 
 ## Tools and versions
 
-These are the versions we use. Python packages are pinned in [backend/requirements.txt](backend/requirements.txt).
+These are the versions we use. All pinned backend Python packages are listed in [backend/requirements.txt](backend/requirements.txt).
 
 | CLI | Version | Used for |
 |---|---|---|
 | Claude Code | 2.1.347 | the agent |
 | Git | 2.54.0 | version control, and finding changed files for the gate |
 | Python | 3.15.2 | the hooks and the backend (3.12 or newer) |
+| Django | 6.1.4 | the backend framework |
+| Django Ninja | 1.8.0 | the backend API |
 | pytest | 9.2.0 | testing the hooks |
+| pytest-cov | 7.1.0 | test coverage and the coverage gate |
+| pytest-django | 4.14.0 | testing Django code with pytest |
 | Ruff | 0.17.7 | linting Python |
 | mutmut | 3.10.0 | mutation testing, once there is code to test |
 

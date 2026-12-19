@@ -4,6 +4,7 @@ django-ninja==1.8.0
 
 # Tests and checks
 pytest==9.2.0
+pytest-cov==7.1.0
 pytest-django==4.14.0
 mutmut==3.10.0
 ruff==0.17.7
