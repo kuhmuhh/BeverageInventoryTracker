@@ -9,6 +9,9 @@ Decisions beyond the spec text (agreed before writing these tests):
   (e.g. identifier: 123) give "Invalid Body." on _root.
 - A missing/empty body, {}, missing fields and an empty password give
   "Invalid login credentials." on _root (as the spec says).
+- A password longer than register's 128-character maximum
+  (specs/backend-auth-register.md) can never be correct, so login rejects it
+  with "Invalid login credentials." even if it matches the stored hash.
 """
 
 import json
@@ -106,6 +109,17 @@ def test_login_picks_the_matching_user_among_several(client, user):
     assert decode(response.json()["token"])["sub"] == str(other.pk)
 
 
+def test_login_with_password_of_max_length_returns_200(client):
+    password = "Aa1" + "x" * 125  # exactly 128, register's maximum
+    assert len(password) == 128
+    user = make_user(password=password)
+
+    response = login(client, {"identifier": USERNAME, "password": password})
+
+    assert response.status_code == 200
+    assert response.json()["user"]["id"] == user.pk
+
+
 # --------------------------------------------------------------------------
 # Token
 # --------------------------------------------------------------------------
@@ -199,6 +213,19 @@ def test_login_password_of_another_user_returns_invalid_credentials(client, user
     make_user(username="bob", email="bob@example.com", password="OtherPass2026x")
 
     response = login(client, {"identifier": USERNAME, "password": "OtherPass2026x"})
+
+    assert response.status_code == 422
+    assert response.json() == INVALID_CREDENTIALS
+
+
+def test_login_password_over_max_length_returns_invalid_credentials(client):
+    # make_user skips register's length check, so this stored password can't
+    # come from the API; login must still refuse it.
+    password = "Aa1" + "x" * 126  # 129, one over register's maximum
+    assert len(password) == 129
+    make_user(password=password)
+
+    response = login(client, {"identifier": USERNAME, "password": password})
 
     assert response.status_code == 422
     assert response.json() == INVALID_CREDENTIALS
