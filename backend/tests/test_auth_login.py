@@ -1,26 +1,12 @@
-"""Tests for POST /api/auth/login (specs/backend-auth-login.md).
-
-Decisions beyond the spec text (agreed before writing these tests):
-- The token is an HS256 JWT signed with settings.SECRET_KEY (decoded with PyJWT).
-- Claims: "sub" = str(user.id), "role" = user.role, "exp" = future timestamp.
-- Username lookup is case-insensitive, like email (matches the register
-  endpoint's case-insensitive uniqueness).
-- Malformed JSON, a JSON body that isn't an object, and wrong field types
-  (e.g. identifier: 123) give "Invalid Body." on _root.
-- A missing/empty body, {}, missing fields and an empty password give
-  "Invalid login credentials." on _root (as the spec says).
-- A password longer than register's 128-character maximum
-  (specs/backend-auth-register.md) can never be correct, so login rejects it
-  with "Invalid login credentials." even if it matches the stored hash.
-"""
-
 import json
 import time
+from unittest import mock
 
 import jwt
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import get_hasher
 
 from .conftest import login, make_user, user_count
 
@@ -162,6 +148,98 @@ def test_login_token_is_not_signed_with_another_key(client, user):
 
 
 # --------------------------------------------------------------------------
+# Token accepted by the auth dependency (spec: "Returned token is valid and
+# accepted by the project's token authentication dependency"). Rejections
+# follow the protected-endpoint rule from the beverage specs: missing,
+# malformed, invalid or expired token -> 401 with an empty body.
+# /api/protectedping is the protected endpoint that uses the dependency.
+# --------------------------------------------------------------------------
+
+PROTECTED_URL = "/api/protectedping"
+
+
+def get_protected(client, authorization=None):
+    headers = {} if authorization is None else {"Authorization": authorization}
+    return client.get(PROTECTED_URL, headers=headers)
+
+
+def sign(claims, key=None):
+    return jwt.encode(claims, key or settings.SECRET_KEY, algorithm="HS256")
+
+
+def assert_unauthorized(response):
+    assert response.status_code == 401
+    assert response.content == b""
+
+
+def test_login_token_is_accepted_by_protected_endpoint(client, user):
+    token = login(client, {"identifier": USERNAME, "password": PASSWORD}).json()["token"]
+
+    response = get_protected(client, f"Bearer {token}")
+
+    assert response.status_code == 200
+
+
+def test_auth_dependency_resolves_token_to_its_user(rf, user):
+    from api.auth import JWTAuth
+
+    other = make_user(username="bob", email="bob@example.com", password="OtherPass2026x")
+    token = sign({"sub": str(other.pk), "role": other.role, "exp": int(time.time()) + 60})
+    request = rf.get(PROTECTED_URL, HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    assert JWTAuth()(request) == other
+
+
+@pytest.mark.parametrize(
+    "authorization",
+    [
+        pytest.param(None, id="missing-header"),
+        pytest.param("Bearer", id="bearer-without-token"),
+        pytest.param("Bearer not-a-jwt", id="garbage-token"),
+        pytest.param("Basic YWxpY2U6cHc=", id="wrong-scheme"),
+    ],
+)
+def test_protected_endpoint_rejects_missing_or_malformed_token(client, user, authorization):
+    assert_unauthorized(get_protected(client, authorization))
+
+
+def test_protected_endpoint_rejects_token_signed_with_another_key(client, user):
+    token = sign(
+        {"sub": str(user.pk), "role": user.role, "exp": int(time.time()) + 60},
+        key="some-other-secret-key-of-enough-length",
+    )
+
+    assert_unauthorized(get_protected(client, f"Bearer {token}"))
+
+
+def test_protected_endpoint_rejects_expired_token(client, user):
+    token = sign({"sub": str(user.pk), "role": user.role, "exp": int(time.time()) - 60})
+
+    assert_unauthorized(get_protected(client, f"Bearer {token}"))
+
+
+def test_protected_endpoint_rejects_token_without_identity(client, user):
+    token = sign({"role": user.role, "exp": int(time.time()) + 60})
+
+    assert_unauthorized(get_protected(client, f"Bearer {token}"))
+
+
+def test_protected_endpoint_rejects_token_of_user_deactivated_after_login(client, user):
+    # Agreed with the user: deactivation revokes tokens issued earlier.
+    token = login(client, {"identifier": USERNAME, "password": PASSWORD}).json()["token"]
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+
+    assert_unauthorized(get_protected(client, f"Bearer {token}"))
+
+
+def test_protected_endpoint_rejects_token_of_unknown_user(client, user):
+    token = sign({"sub": str(user.pk + 1000), "role": "consumer", "exp": int(time.time()) + 60})
+
+    assert_unauthorized(get_protected(client, f"Bearer {token}"))
+
+
+# --------------------------------------------------------------------------
 # 422 Invalid login credentials
 # --------------------------------------------------------------------------
 
@@ -198,6 +276,22 @@ def test_login_bad_password_returns_invalid_credentials(client, user, identifier
 
     assert response.status_code == 422
     assert response.json() == INVALID_CREDENTIALS
+
+
+def test_login_unknown_identifier_still_hashes_the_password(client, user):
+    # Timing protection (agreed with the user): an unknown identifier must cost
+    # a real hash, like a wrong password does, so response time doesn't reveal
+    # which accounts exist.
+    hasher_cls = type(get_hasher("default"))
+    with mock.patch.object(
+        hasher_cls, "encode", autospec=True, side_effect=hasher_cls.encode
+    ) as encode:
+        response = login(client, {"identifier": "nobody", "password": PASSWORD})
+
+    assert response.status_code == 422
+    assert response.json() == INVALID_CREDENTIALS
+    encode.assert_called_once()
+    assert encode.call_args.args[1] == PASSWORD  # (self, password, salt, ...)
 
 
 def test_login_inactive_user_returns_invalid_credentials(client):
