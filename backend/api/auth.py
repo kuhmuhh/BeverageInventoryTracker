@@ -11,6 +11,7 @@ from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from ninja import Router, Schema, Status
+from ninja.security import HttpBearer
 
 router = Router(tags=["auth"])
 
@@ -212,6 +213,40 @@ def create_token(user):
         "exp": int(time.time()) + TOKEN_LIFETIME_SECONDS,
     }
     return jwt.encode(claims, settings.SECRET_KEY, algorithm=JWT_ALGORITHM)
+
+
+def user_from_token(token):
+    """Return the active user a token belongs to, or None.
+
+    The token must be an HS256 JWT signed with SECRET_KEY, carry `exp`
+    and `sub`, and not be expired. Users who were deactivated or deleted
+    after login are rejected even while their token hasn't expired.
+    """
+    try:
+        claims = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[JWT_ALGORITHM],
+            options={"require": ["exp", "sub"]},
+        )
+    except jwt.InvalidTokenError:  # bad signature, malformed, expired, missing claims
+        return None
+    try:
+        user_id = int(claims["sub"])
+    except (TypeError, ValueError):
+        return None
+    return get_user_model().objects.filter(pk=user_id, is_active=True).first()
+
+
+class JWTAuth(HttpBearer):
+    """Token auth dependency: `Authorization: Bearer <jwt>` from /auth/login.
+
+    On success the user is available as `request.auth`. On failure Ninja
+    raises AuthenticationError, which api.py turns into an empty 401.
+    """
+
+    def authenticate(self, request, token):
+        return user_from_token(token)
 
 
 @router.post(
