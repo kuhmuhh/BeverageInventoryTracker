@@ -1,6 +1,7 @@
 # Application
 django==6.1.4
 django-ninja==1.8.0
+PyJWT==2.15.1
 
 # Tests and checks
 pytest==9.2.0
