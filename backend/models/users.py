@@ -4,14 +4,10 @@ from django.db.models.functions import Lower
 
 
 class UserManager(BaseUserManager):
-    def create_user(self, username, email, password, **extra_fields):
-        user = self.model(
-            username=username,
-            email=self.normalize_email(email),
-            **extra_fields,
-        )
+    def create_user(self, username, email, password):
+        user = self.model(username=username, email=self.normalize_email(email))
         user.set_password(password)  # hashes via make_password
-        user.save(using=self._db)
+        user.save()
         return user
 
 

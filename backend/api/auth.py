@@ -19,6 +19,14 @@ PASSWORD_INSECURE = "Password is not secure."
 EMAIL_TAKEN = "Email already registered."
 USERNAME_TAKEN = "Username already taken."
 
+# Max length in characters as sent (no trimming), and the error for exceeding it.
+# username/email match the DB columns; 254 is the RFC 5321 address limit.
+MAX_LENGTHS = {
+    "username": (150, "Username too long."),
+    "email": (254, "Email too long."),
+    "password": (128, "Password too long."),
+}
+
 
 class UserOut(Schema):
     id: int
@@ -67,13 +75,22 @@ def is_secure_password(password):
 
 
 def validate_register_fields(fields):
-    """Collect all field errors at once ({} when valid)."""
+    """Collect all field errors at once ({} when valid).
+
+    A too-long field reports only its "too long" message; its other
+    checks are skipped, while the remaining fields are still validated.
+    """
     errors = {}
-    try:
-        validate_email(fields["email"])
-    except ValidationError:
-        errors["email"] = [EMAIL_INVALID]
-    if not is_secure_password(fields["password"]):
+    for name, (max_length, message) in MAX_LENGTHS.items():
+        if len(fields[name]) > max_length:
+            errors[name] = [message]
+
+    if "email" not in errors:
+        try:
+            validate_email(fields["email"])
+        except ValidationError:
+            errors["email"] = [EMAIL_INVALID]
+    if "password" not in errors and not is_secure_password(fields["password"]):
         errors["password"] = [PASSWORD_INSECURE]
     return errors
 
