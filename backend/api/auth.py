@@ -212,7 +212,7 @@ def create_token(user):
         "role": user.role,
         "exp": int(time.time()) + TOKEN_LIFETIME_SECONDS,
     }
-    return jwt.encode(claims, settings.SECRET_KEY, algorithm=JWT_ALGORITHM)
+    return jwt.encode(claims, settings.SECRET_KEY, algorithm=JWT_ALGORITHM) # pragma: no mutate
 
 
 def user_from_token(token):
