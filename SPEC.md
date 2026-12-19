@@ -37,4 +37,4 @@ A self-hostable web app for a small group to manage its beverage stock, record c
 
 ## Possible future extensions
 
-Ingredient-based inventory monitoring for beverages (e.g., coffee beans in kg or milk in liters), cost-based dynamic pricing, supermarket deal alerts, seasonal analytics, a payment-service integration, and the optional “payment morale” score are candidates only. These are only included in the specification when necessary, following consultation and agreement within the team; they do not constitute MVP acceptance criteria.
+Period-based consumption rankings showing who consumed the most overall or of a specific beverage (e.g., coffee or Fritz-Kola Original) per week, month, or year; ingredient-based inventory monitoring for beverages (e.g., coffee beans in kg or milk in liters); cost-based dynamic pricing; supermarket deal alerts; seasonal analytics; a payment-service integration; and the optional “payment morale” score are candidates only. These are only included in the specification when necessary, following consultation and agreement within the team; they do not constitute MVP acceptance criteria.
