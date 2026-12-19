@@ -9,3 +9,6 @@ db.sqlite3
 backend/mutants/
 .coverage
 htmlcov/
+
+.ruff_cache/
+.pytest_cache/
