@@ -4,7 +4,7 @@ A self-hostable web app for a small group to manage its beverage stock, record c
 
 **Stack:** Django Ninja and SQLite in `backend/`, React with TypeScript in `frontend/`.
 
-## Development workflow
+## Development workflow (from clean clone to first agent run)
 
 You need Git, Python 3.12 or newer and Claude Code (see [versions](#tools-and-versions)), plus a Claude account.
 
@@ -138,7 +138,7 @@ These are the versions we use. All pinned backend Python packages are listed in 
 |---|---|---|
 | Claude Code | 2.1.347 | the agent |
 | Git | 2.54.0 | version control, and finding changed files for the gate |
-| Python | 3.15.2 | the hooks and the backend (3.12 or newer) |
+| Python | 3.15.2 (and 3.12.0) | the hooks and the backend (3.12 or newer) |
 | Django | 6.1.4 | the backend framework |
 | Django Ninja | 1.8.0 | the backend API |
 | pytest | 9.2.0 | testing the hooks |
