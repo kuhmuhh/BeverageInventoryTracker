@@ -70,7 +70,7 @@ By starting the agent in Test-Writer and Code-Writer mode the agent never edits 
 
 For each feature, write the tests from the spec in Test-Writer mode, review and commit them, then implement in Code-Writer mode until they pass. Sessions started without `--settings` only get the shared rules.
 
-## Run backend checks manually
+## Run backend coverage checks and mutation testing
 
 Run these commands from `backend/`.
 
