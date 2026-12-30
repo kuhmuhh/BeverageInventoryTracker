@@ -6,7 +6,7 @@ A self-hostable web app for a small group to manage its beverage stock, record c
 
 ## Development workflow (from clean clone to first agent run)
 
-You need Git, Python 3.12 or newer and Claude Code (see [versions](#tools-and-versions)), plus a Claude account.
+You need Git, Python 3.12 or newer, Node.js 26.15.1 or newer, and Claude Code (see [versions](#tools-and-versions)), plus a Claude account.
 
 1. Clone the repository:
 
@@ -53,11 +53,22 @@ You need Git, Python 3.12 or newer and Claude Code (see [versions](#tools-and-ve
    claude --strict-mcp-config --settings .claude/code-writer.json
    ```
 
-8. Start the Django development server locally to test the backend by hand:
+8. Start the Django development server locally to test the backend by hand or the frontend:
 
    ```bash
    python backend/manage.py runserver
    ```
+
+9. Install the frontend dependencies and start the React development server:
+
+   ```bash
+   cd frontend
+   node --version  # expected: 26.15.1
+   npm --version   # expected: 11.21.3
+   npm install
+   npm run dev
+   ```
+
 
 ## Two modes
 
