@@ -189,22 +189,28 @@ def lint_files(paths: list[str]) -> str:
 
 
 def lint_frontend(paths: list[str]) -> str:
-    """Auto-fix files in frontend/ with the project's ESLint; return the errors that remain."""
+    """Auto-fix frontend files with Oxlint and return any remaining errors."""
     frontend = ROOT / FRONTEND_DIR
-    eslint = frontend / "node_modules" / ".bin" / "eslint"
+    oxlint = frontend / "node_modules" / ".bin" / "oxlint"
     targets = [
         str(ROOT / rel)
         for rel in map(_relative, paths)
         if rel.startswith(f"{FRONTEND_DIR}/") and rel.endswith(FRONTEND_SUFFIXES)
     ]
     targets = [t for t in targets if Path(t).exists()]
-    if not eslint.exists() or not targets:
+    if not oxlint.exists() or not targets:
         return ""
+
     result = subprocess.run(
-        [str(eslint), "--fix", *targets], cwd=frontend, capture_output=True, text=True
+        [str(oxlint), "--fix", *targets], cwd=frontend, capture_output=True, text=True
     )
-    # 1 = lint errors; anything higher means ESLint itself could not run
-    return result.stdout.strip() if result.returncode == 1 else ""
+    if result.returncode == 0:
+        return ""
+
+    output = "\n".join(
+        text.strip() for text in (result.stdout, result.stderr) if text.strip()
+    )
+    return output or f"Oxlint exited with status {result.returncode}."
 
 
 def code_changed() -> bool:

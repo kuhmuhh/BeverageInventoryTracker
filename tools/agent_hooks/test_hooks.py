@@ -170,13 +170,12 @@ def test_gate_runs_for_code_in_a_new_folder(tmp_path, path):
     out = run("gate", "claude", {"session_id": f"new-{tmp_path.name}"}, root)[1]
     assert out["decision"] == "block"
 
-
-@pytest.mark.parametrize(("exit_code", "expected"), [(0, 0), (1, 2), (2, 0)])
-def test_claude_lint_reports_eslint_errors(tmp_path, exit_code, expected):
-    eslint = tmp_path / "frontend/node_modules/.bin/eslint"
-    eslint.parent.mkdir(parents=True)
-    eslint.write_text(f"#!/bin/sh\necho no-unused-vars\nexit {exit_code}\n")
-    eslint.chmod(0o755)
+@pytest.mark.parametrize(("exit_code", "expected"), [(0, 0), (1, 2), (2, 2)])
+def test_claude_lint_reports_oxlint_errors(tmp_path, exit_code, expected):
+    oxlint = tmp_path / "frontend/node_modules/.bin/oxlint"
+    oxlint.parent.mkdir(parents=True)
+    oxlint.write_text(f"#!/bin/sh\necho no-unused-vars >&2\nexit {exit_code}\n")
+    oxlint.chmod(0o755)
     (tmp_path / "frontend/App.tsx").write_text("const x = 1\n")
     payload = {"tool_input": {"file_path": "frontend/App.tsx"}}
     code, _, err = run("lint", "claude", payload, tmp_path)

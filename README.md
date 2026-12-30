@@ -108,7 +108,7 @@ Shared rules are in [.claude/settings.json](.claude/settings.json). The modes ad
 |---|---|---|
 | `git push` | all | It publishes work to others, so a person decides. |
 | `npm install`, `pip install` | all | Packages run third-party code and add dependencies. |
-| Edit `pyproject.toml`, `Makefile`, `package.json`, TypeScript and ESLint config | all | These files define the checks, so a change could quietly weaken them. Test-Writer mode locks them completely. |
+| Edit `pyproject.toml`, `Makefile`, `package.json`, TypeScript and Oxlint config | all | These files define the checks, so a change could quietly weaken them. Test-Writer mode locks them completely. |
 
 ### Deny
 
@@ -152,8 +152,10 @@ These are the versions we use. All pinned backend Python packages are listed in 
 | pytest-django | 4.14.0 | testing Django code with pytest |
 | Ruff | 0.17.7 | linting Python |
 | mutmut | 3.10.0 | mutation testing, once there is code to test |
+| Node.js | 26.15.1 | running the frontend development server and build |
+| npm | 11.21.3 | installing frontend dependencies and running scripts |
 
-Node, npm, Make and ESLint appear in the rules but are not needed yet. Add their versions here when the application code is added.
+Make appears in the rules but is not needed yet. Add its version here when it is used.
 
 **MCP servers:** none. The repository configures no MCP servers, and `--strict-mcp-config` keeps servers from personal Claude accounts out of project sessions.
 

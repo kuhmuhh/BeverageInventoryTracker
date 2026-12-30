@@ -23,7 +23,8 @@
       "Edit(**/Makefile)",
       "Edit(**/package.json)",
       "Edit(**/tsconfig*.json)",
-      "Edit(**/eslint.config.*)"
+      "Edit(**/.oxlintrc.*)",
+      "Edit(**/oxlint.config.*)"
     ],
     "deny": [
       "Read(**/.env)",
